@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -60,16 +61,16 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
       {/* Основний блок товару */}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
-        {/* Фото товару (поки охайна заглушка) */}
-        <div className="flex aspect-[4/3] items-center justify-center rounded-2xl border border-border-soft bg-surface p-8 text-center">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-gold-dark">
-              {product.categoryLabel}
-            </p>
-            <p className="mt-2 text-sm text-muted">
-              Місце для фото: {product.image}
-            </p>
-          </div>
+        {/* Фото товару */}
+        <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border-soft bg-surface">
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            loading="eager"
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-cover"
+          />
         </div>
 
         {/* Опис і замовлення */}

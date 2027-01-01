@@ -72,7 +72,7 @@ export default function Footer() {
 
       <div className="border-t border-border-soft bg-ivory/70">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-muted sm:flex-row">
-          <span>© {new Date().getFullYear()} ItemCommunion. Усі права захищено.</span>
+          <span>© 2027 ItemCommunion. Усі права захищено.</span>
           <span>Відправка Новою Поштою по Україні</span>
         </div>
       </div>

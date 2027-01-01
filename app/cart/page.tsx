@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PRODUCTS, formatPrice } from '@/data/products';
@@ -12,10 +12,17 @@ interface CartItem {
   qty: number;
 }
 
+function notifyCartUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('cart-updated'));
+  }
+}
+
 function CartContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const addSlug = searchParams.get('add');
+  const addedRef = useRef(false);
 
   const [items, setItems] = useState<CartItem[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -25,37 +32,57 @@ function CartContent() {
   const [city, setCity] = useState('');
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let initial: CartItem[] = [];
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) initial = parsed;
+        if (Array.isArray(parsed)) {
+          initial = parsed.filter(
+            (i): i is CartItem =>
+              Boolean(i) &&
+              typeof i.slug === 'string' &&
+              typeof i.qty === 'number' &&
+              i.qty > 0
+          );
+        }
+      }
+
+      if (
+        addSlug &&
+        !addedRef.current &&
+        PRODUCTS.some((p) => p.slug === addSlug)
+      ) {
+        addedRef.current = true;
+        const existing = initial.find((i) => i.slug === addSlug);
+        if (existing) {
+          existing.qty += 1;
+        } else {
+          initial.push({ slug: addSlug, qty: 1 });
+        }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+        window.history.replaceState(null, '', '/cart');
+        notifyCartUpdated();
       }
     } catch {
       initial = [];
+    } finally {
+      setItems(initial);
+      setLoaded(true);
     }
-
-    if (addSlug && PRODUCTS.some((p) => p.slug === addSlug)) {
-      const existing = initial.find((i) => i.slug === addSlug);
-      if (existing) {
-        existing.qty += 1;
-      } else {
-        initial.push({ slug: addSlug, qty: 1 });
-      }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
-      router.replace('/cart', { scroll: false });
-    }
-
-    setItems(initial);
-    setLoaded(true);
-  }, [addSlug, router]);
+  }, [addSlug]);
 
   const updateCart = (next: CartItem[]) => {
     setItems(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      notifyCartUpdated();
+    } catch {
+      // ігноруємо помилки доступу до сховища
+    }
   };
 
   const detailedItems = useMemo(() => {
@@ -65,30 +92,74 @@ function CartContent() {
         if (!product) return null;
         return { product, qty: item.qty };
       })
-      .filter((x): x is { product: (typeof PRODUCTS)[number]; qty: number } => Boolean(x));
+      .filter(
+        (x): x is { product: (typeof PRODUCTS)[number]; qty: number } =>
+          Boolean(x)
+      );
   }, [items]);
 
   const total = useMemo(
-    () => detailedItems.reduce((sum, row) => sum + row.product.price * row.qty, 0),
+    () =>
+      detailedItems.reduce((sum, row) => sum + row.product.price * row.qty, 0),
     [detailedItems]
   );
 
   const changeQty = (slug: string, delta: number) => {
     const next = items
-      .map((item) => (item.slug === slug ? { ...item, qty: item.qty + delta } : item))
+      .map((item) =>
+        item.slug === slug ? { ...item, qty: item.qty + delta } : item
+      )
       .filter((item) => item.qty > 0);
     updateCart(next);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
       setError('Вкажіть ім’я та номер телефону для підтвердження замовлення.');
       return;
     }
+
     setError('');
-    localStorage.removeItem(STORAGE_KEY);
-    router.push('/thank-you');
+    setSubmitting(true);
+
+    try {
+      const res = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          phone,
+          city,
+          comment,
+          items: detailedItems.map((row) => ({
+            name: row.product.name,
+            qty: row.qty,
+            price: row.product.price,
+          })),
+          total,
+        }),
+      });
+
+      if (!res.ok) {
+        setError('Не вдалося оформити замовлення. Зателефонуйте нам напряму.');
+        setSubmitting(false);
+        return;
+      }
+
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+        notifyCartUpdated();
+      } catch {
+        // ігноруємо помилки доступу до сховища
+      }
+      router.push('/thank-you');
+    } catch {
+      setError(
+        'Помилка з’єднання. Спробуйте ще раз або зателефонуйте нам напряму.'
+      );
+      setSubmitting(false);
+    }
   };
 
   if (!loaded) {
@@ -232,9 +303,10 @@ function CartContent() {
 
         <button
           type="submit"
-          className="w-full rounded-lg bg-graphite px-5 py-3 text-sm font-medium text-ivory transition-colors hover:bg-gold-dark"
+          disabled={submitting}
+          className="w-full rounded-lg bg-graphite px-5 py-3 text-sm font-medium text-ivory transition-colors hover:bg-gold-dark disabled:opacity-60"
         >
-          Підтвердити замовлення
+          {submitting ? 'Відправляємо...' : 'Підтвердити замовлення'}
         </button>
       </form>
     </div>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { Product, formatPrice } from '@/data/products';
 
 interface ProductCardProps {
@@ -8,16 +9,20 @@ interface ProductCardProps {
 export default function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-border-soft bg-surface transition-shadow hover:shadow-md">
-      {/* Місце для фото товару */}
+      {/* Фото товару */}
       <Link
         href={`/product/${product.slug}`}
-        className="relative flex aspect-[4/3] items-center justify-center bg-ivory/60 p-6 text-center"
+        className="relative block aspect-[4/3] overflow-hidden bg-ivory/60"
       >
-        <span className="text-xs font-medium uppercase tracking-wider text-muted/70">
-          {product.categoryLabel}
-        </span>
+        <Image
+          src={product.image}
+          alt={product.name}
+          fill
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-105"
+        />
         {product.isPopular && (
-          <span className="absolute left-3 top-3 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-medium text-white">
+          <span className="absolute left-3 top-3 z-10 rounded-full bg-gold px-2.5 py-0.5 text-[11px] font-medium text-white">
             Популярне
           </span>
         )}
