@@ -30,7 +30,7 @@ export default function RootLayout({
       <body className="antialiased min-h-screen flex flex-col">
         <Header />
         {children}
-        <Footer />
+        <Footer/>
       </body>
     </html>
   );

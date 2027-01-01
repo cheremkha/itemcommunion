@@ -4,6 +4,10 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PRODUCTS, formatPrice } from '@/data/products';
+import NovaPoshtaFields, {
+  EMPTY_DELIVERY,
+} from '@/components/NovaPoshtaFields';
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 
 const STORAGE_KEY = 'itemcommunion_cart_v1';
 
@@ -29,13 +33,15 @@ function CartContent() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [delivery, setDelivery] = useState(EMPTY_DELIVERY);
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!addSlug) addedRef.current = false;
+
     let initial: CartItem[] = [];
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -114,10 +120,19 @@ function CartContent() {
     updateCart(next);
   };
 
+  const normalizedPhone = normalizePhone(phone);
+  const phoneInvalid = phoneTouched && !normalizedPhone;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
       setError('Вкажіть ім’я та номер телефону для підтвердження замовлення.');
+      return;
+    }
+
+    if (!normalizedPhone) {
+      setPhoneTouched(true);
+      setError('');
       return;
     }
 
@@ -130,8 +145,11 @@ function CartContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
-          phone,
-          city,
+          phone: normalizedPhone,
+          city: [delivery.city, delivery.warehouse]
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .join(', '),
           comment,
           items: detailedItems.map((row) => ({
             name: row.product.name,
@@ -261,25 +279,29 @@ function CartContent() {
           </label>
           <input
             type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={20}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            placeholder="+380..."
-            className="mt-1 w-full rounded-lg border border-border-soft bg-ivory px-3 py-2 text-sm text-graphite focus:border-gold focus:outline-none"
+            onBlur={() => setPhoneTouched(phone.trim() !== '')}
+            aria-invalid={phoneInvalid}
+            aria-describedby={phoneInvalid ? 'phone-error' : undefined}
+            placeholder="+380 67 123 45 67"
+            className={`mt-1 w-full rounded-lg border bg-ivory px-3 py-2 text-sm text-graphite focus:outline-none ${
+              phoneInvalid
+                ? 'border-red-700'
+                : 'border-border-soft focus:border-gold'
+            }`}
           />
+          {phoneInvalid && (
+            <p id="phone-error" className="mt-1 text-xs text-red-700">
+              {PHONE_ERROR}
+            </p>
+          )}
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-muted">
-            Місто та відділення Нової Пошти
-          </label>
-          <input
-            type="text"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="Рівне, відділення №5"
-            className="mt-1 w-full rounded-lg border border-border-soft bg-ivory px-3 py-2 text-sm text-graphite focus:border-gold focus:outline-none"
-          />
-        </div>
+        <NovaPoshtaFields value={delivery} onChange={setDelivery} />
 
         <div>
           <label className="block text-xs font-medium text-muted">

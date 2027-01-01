@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { normalizePhone, PHONE_ERROR } from '@/lib/phone';
 
 interface OrderItem {
   name: string;
@@ -26,6 +27,11 @@ export async function POST(req: Request) {
       );
     }
 
+    const phone = normalizePhone(body.phone);
+    if (!phone) {
+      return NextResponse.json({ error: PHONE_ERROR }, { status: 400 });
+    }
+
     const token = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHAT_ID;
 
@@ -40,7 +46,7 @@ export async function POST(req: Request) {
       '🛒 Нове замовлення — ItemCommunion',
       '',
       `👤 Ім’я / громада: ${body.name.trim()}`,
-      `📞 Телефон: ${body.phone.trim()}`,
+      `📞 Телефон: ${phone}`,
       `📍 Доставка: ${body.city?.trim() || 'не вказано'}`,
       body.comment?.trim() ? `💬 Коментар: ${body.comment.trim()}` : '',
       '',
