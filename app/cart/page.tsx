@@ -35,6 +35,7 @@ function CartContent() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (!addSlug) addedRef.current = false;
     let initial: CartItem[] = [];
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);

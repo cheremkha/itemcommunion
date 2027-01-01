@@ -28,8 +28,9 @@ export default function RootLayout({
   return (
     <html lang="uk" className={`${inter.variable} ${playfair.variable}`}>
       <body className="antialiased min-h-screen flex flex-col">
+        <Header />
         {children}
-        <Footer/>
+        <Footer />
       </body>
     </html>
   );
